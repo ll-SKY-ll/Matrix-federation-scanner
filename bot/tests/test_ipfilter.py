@@ -171,10 +171,10 @@ def test_default_blacklist_denies_translated_and_zero_addresses(addr):
     """
     import pathlib
 
-    import yaml
+    from ruamel.yaml import YAML
 
     cfg = pathlib.Path(__file__).resolve().parent.parent / "base-config.yaml"
-    entries = yaml.safe_load(cfg.read_text())["scanner"]["ip_range_blacklist"]
+    entries = YAML(typ="safe").load(cfg.read_text())["scanner"]["ip_range_blacklist"]
     policy = ipfilter.IPRangePolicy(
         blacklist=ipfilter.parse_networks(entries, _LOG, field="b", strict=True)
     )
