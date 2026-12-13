@@ -280,7 +280,7 @@ class RegistrationChecker:
                 "client well-known(%s): unparseable server name", scan_target
             )
             return None
-        url = f"https://{parsed.host}/.well-known/matrix/client"
+        url = f"https://{parsed.host_with_brackets}/.well-known/matrix/client"
         try:
             async with self.client.get(
                 url,

@@ -184,17 +184,35 @@ def parse_name(name: str) -> ParsedName:
         close = name.index("]")  # ValueError if no closing bracket
         host = name[1:close]
         rest = name[close + 1:]
-        port = int(rest[1:]) if rest.startswith(":") else None
+        if rest:
+            if not rest.startswith(":"):
+                raise ValueError(f"junk after IPv6 literal: {name!r}")
+            port = _parse_port(rest[1:])
+        if "%" in host:
+            raise ValueError(f"zone id not allowed in server name: {name!r}")
         ipaddress.IPv6Address(host)  # ValueError if malformed
         return ParsedName(host, port, True, f"[{host}]")
 
-    if name.count(":") == 1:
-        host, _, port_s = name.rpartition(":")
-        port = int(port_s)
+    if ":" in name:
+        host, _, port_s = name.partition(":")
+        if ":" in port_s:
+            raise ValueError(f"IPv6 literal must be bracketed: {name!r}")
+        port = _parse_port(port_s)
     else:
-        host, port = name, None
+        host = name
 
+    if not host:
+        raise ValueError(f"empty host: {name!r}")
     return ParsedName(host, port, _is_ip_literal(host), host)
+
+
+def _parse_port(port_s: str) -> int:
+    if not (1 <= len(port_s) <= 5 and port_s.isascii() and port_s.isdigit()):
+        raise ValueError(f"invalid port: {port_s!r}")
+    port = int(port_s)
+    if port > 65535:
+        raise ValueError(f"port out of range: {port}")
+    return port
 
 
 def _is_ip_literal(host: str) -> bool:
@@ -544,7 +562,7 @@ class ClientResolver:
         except ValueError:
             return ClientTarget(None)
 
-        url = f"https://{parsed.host}/.well-known/matrix/client"
+        url = f"https://{parsed.host_with_brackets}/.well-known/matrix/client"
         try:
             async with self.client.get(
                 url,

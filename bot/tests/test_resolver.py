@@ -60,6 +60,44 @@ def test_parse_name_bad_ipv6_raises():
         parse_name("[not-an-address]")
 
 
+def test_parse_name_ipv4_mapped_ipv6():
+    p = parse_name("[::ffff:1.2.3.4]:8448")
+    assert p.host == "::ffff:1.2.3.4" and p.port == 8448
+    assert p.host_with_brackets == "[::ffff:1.2.3.4]"
+
+
+@pytest.mark.parametrize("name", [
+    "2001:db8::1",          # unbracketed IPv6
+    "::1",
+    "2001:db8::1:8448",
+    "[2001:db8::1]x",       # junk after the literal
+    "[2001:db8::1]8448",
+    "[2001:db8::1]:",       # empty port
+    "[2001:db8::1]:abc",
+    "[2001:db8::1]:99999",  # port out of range
+    "[fe80::1%eth0]",       # zone id
+    "[1.2.3.4]",            # IPv4 in brackets
+    "matrix.org:",
+    "matrix.org:+80",
+    "matrix.org:8_0",
+    "matrix.org:123456",
+    ":8448",                # empty host
+])
+def test_parse_name_rejects(name):
+    with pytest.raises(ValueError):
+        parse_name(name)
+
+
+@pytest.mark.parametrize("name", ["matrix.org", "matrix.org:8448", "1.2.3.4",
+                                  "[::1]", "[2001:db8::1]:8448"])
+def test_host_with_brackets_is_valid_url_authority(name):
+    p = parse_name(name)
+    if ":" in p.host:
+        assert p.host_with_brackets == f"[{p.host}]"
+    else:
+        assert p.host_with_brackets == p.host
+
+
 # --- SRV ordering -----------------------------------------------------------
 
 
